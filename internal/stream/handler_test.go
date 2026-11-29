@@ -7,12 +7,12 @@ import (
 	"math/rand"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/owulveryck/goMarkableStream/internal/pubsub"
+	"github.com/owulveryck/goMarkableStream/internal/remarkable"
 )
 
 // Assuming StreamHandler is defined somewhere in your package.
@@ -21,19 +21,8 @@ import (
 //	    ...
 //	}
 func getFileAndPointer() (io.ReaderAt, int64, error) {
-	return &dummyPicture{}, 0, nil
+	return NewMockReaderAt(remarkable.Config.SizeBytes, 1), 0, nil
 
-}
-
-type dummyPicture struct{}
-
-func (dummypicture *dummyPicture) ReadAt(p []byte, off int64) (n int, err error) {
-	f, err := os.Open("../../testdata/full_memory_region.raw")
-	if err != nil {
-		return 0, err
-	}
-	defer f.Close()
-	return f.ReadAt(p, off)
 }
 
 func TestStreamHandlerRaceCondition(t *testing.T) {
