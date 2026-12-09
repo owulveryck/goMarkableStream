@@ -36,14 +36,14 @@ function packRGBA32(r, g, b, a) {
 // [255, 255, 255, 255] (matching RM2 3.24+ and Paper Pro), ensuring crisp contrast
 // and preventing texture-filtering washout on thin glyph stems, ruled notebook lines,
 // and anti-aliased strokes. In presentation overlay mode (?present=...), paper uses
-// [255, 255, 255, 0] so slides beneath the canvas remain visible.
+// [0, 0, 0, 0] so slides beneath the canvas remain visible without light edge fringes.
 const color8LUT32 = new Uint32Array(256);
 const gray8LUT32 = new Uint32Array(256);
 let isOverlayMode = false;
 
 function initColor8LUTs(overlay) {
 	isOverlayMode = !!overlay;
-	const paper = isOverlayMode ? packRGBA32(255, 255, 255, 0) : packRGBA32(255, 255, 255, 255);
+	const paper = isOverlayMode ? packRGBA32(0, 0, 0, 0) : packRGBA32(255, 255, 255, 255);
 	for (let v = 0; v < 256; v++) {
 		if (v === 30) {
 			color8LUT32[v] = paper;
@@ -83,7 +83,7 @@ function getRGB565LUT32(overlay) {
 	if (rgb565LUT32 && rgb565IsOverlay === ov) return rgb565LUT32;
 	rgb565IsOverlay = ov;
 	rgb565LUT32 = new Uint32Array(65536);
-	const paper = ov ? packRGBA32(255, 255, 255, 0) : packRGBA32(255, 255, 255, 255);
+	const paper = ov ? packRGBA32(0, 0, 0, 0) : packRGBA32(255, 255, 255, 255);
 	for (let px = 0; px < 65536; px++) {
 		const lo = px & 0xFF;
 		const hi = (px >> 8) & 0xFF;
