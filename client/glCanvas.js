@@ -5,10 +5,12 @@ let laserY = -10;
 const MAX_TRAIL_POINTS = 8;
 let trailPositions = [];  // Array of {x, y, timestamp}
 let trailEnabled = true;  // Toggle for trail feature
+const isPresentationMode = typeof getQueryParam === 'function' && !!getQueryParam('present');
 const gl = canvas.getContext('webgl', {
     antialias: true,
     preserveDrawingBuffer: true,  // Important for proper rendering
-    alpha: true                   // Enable transparency
+    alpha: true,                  // Enable transparency
+    premultipliedAlpha: false     // Prevent super-luminous white blowout on transparent/anti-aliased pixels
 });
 
 // Check for anisotropic filtering extension
@@ -75,8 +77,21 @@ const float LASER_RADIUS = 6.0;
 const float LASER_EDGE_SOFTNESS = 2.0;
 const vec3 LASER_COLOR = vec3(1.0, 0.0, 0.0);
 
+vec4 compositeOver(vec4 dst, vec3 srcRGB, float srcA) {
+    float outA = srcA + dst.a * (1.0 - srcA);
+    if (outA <= 0.0) {
+        return vec4(0.0);
+    }
+    vec3 outRGB = (srcRGB * srcA + dst.rgb * dst.a * (1.0 - srcA)) / outA;
+    return vec4(outRGB, outA);
+}
+
 void main(void) {
     vec4 texColor = texture2D(uSampler, vTextureCoord)${texSwizzle};
+    // Un-premultiply bilinearly-filtered ink edges against (0,0,0,0) transparent paper
+    if (texColor.a > 0.0 && texColor.a < 1.0) {
+        texColor.rgb = clamp(texColor.rgb / texColor.a, 0.0, 1.0);
+    }
     vec4 finalColor = texColor;
 
     // Render trail points (oldest to newest, back to front)
@@ -104,7 +119,7 @@ void main(void) {
                 // Smooth anti-aliased edge
                 float fade = smoothstep(TRAIL_RADIUS - TRAIL_EDGE, TRAIL_RADIUS + TRAIL_EDGE, distance);
                 float alpha = (1.0 - fade) * baseOpacity;
-                finalColor = mix(finalColor, vec4(LASER_COLOR, 1.0), alpha);
+                finalColor = compositeOver(finalColor, LASER_COLOR, alpha);
             }
         }
     }
@@ -117,7 +132,7 @@ void main(void) {
 
         if (distance < 8.0) {
             float fade = 1.0 - smoothstep(6.0, 8.0, distance);
-            finalColor = vec4(LASER_COLOR, fade);
+            finalColor = compositeOver(finalColor, LASER_COLOR, fade);
         }
     }
 
@@ -217,6 +232,15 @@ gl.bindBuffer(gl.ARRAY_BUFFER, textureCoordBuffer);
 const textureCoordinates = getTextureCoordinates();
 
 function getTextureCoordinates() {
+    if (typeof DeviceModel !== 'undefined' && DeviceModel === 'Remarkable1') {
+        // Mirrored horizontally for RM1
+        return [
+			0.0, 1.0,
+			1.0, 1.0,
+			0.0, 0.0,
+			1.0, 0.0,
+		];
+    }
     if (TextureFlipped) {
         // Paper Pro style or RM2 firmware 3.24+ (portrait orientation)
         return [
@@ -270,12 +294,18 @@ function drawScene(gl, programInfo, positionBuffer, textureCoordBuffer, texture)
 		gl.viewport(0, 0, gl.canvas.width, gl.canvas.height);
 	}
 	
-	// Set background color
-	gl.clearColor(0.98, 0.98, 0.98, 0.25);
-	
-	// Enable alpha blending for transparency
-	gl.enable(gl.BLEND);
-	gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+	if (isPresentationMode) {
+		// Transparent background so the embedded ?present= document remains visible
+		gl.clearColor(0.0, 0.0, 0.0, 0.0);
+		// Write straight RGBA directly so the browser composites with premultipliedAlpha: false once
+		gl.disable(gl.BLEND);
+	} else {
+		// Set background color matching Ark theme --bg-base (#fcfbf8 = 0.988, 0.984, 0.973)
+		gl.clearColor(0.988, 0.984, 0.973, 1.0);
+		// Enable alpha blending for overlay and laser
+		gl.enable(gl.BLEND);
+		gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+	}
 	
 	// Setup depth buffer
 	gl.clearDepth(1.0);
@@ -336,7 +366,11 @@ function updateTexture(newRawData, shouldRotate, scaleFactor) {
 
 	// Set rotation
 	const uRotationMatrixLocation = gl.getUniformLocation(shaderProgram, 'uRotationMatrix');
-	const rotationMatrix = shouldRotate ? makeRotationZMatrix(90) : makeRotationZMatrix(0);
+	let angle = shouldRotate ? 90 : 0;
+	if (typeof DeviceModel !== 'undefined' && DeviceModel === 'Remarkable1') {
+		angle = (angle + 180) % 360;
+	}
+	const rotationMatrix = makeRotationZMatrix(angle);
 	gl.uniformMatrix4fv(uRotationMatrixLocation, false, rotationMatrix);
 
 	// Set scaling
@@ -349,7 +383,11 @@ function updateTexture(newRawData, shouldRotate, scaleFactor) {
 // Redraw scene with current texture (for rotation changes without new frame data)
 function redrawScene(shouldRotate, scaleFactor) {
     const uRotationMatrixLocation = gl.getUniformLocation(shaderProgram, 'uRotationMatrix');
-    const rotationMatrix = shouldRotate ? makeRotationZMatrix(90) : makeRotationZMatrix(0);
+	let angle = shouldRotate ? 90 : 0;
+	if (typeof DeviceModel !== 'undefined' && DeviceModel === 'Remarkable1') {
+		angle = (angle + 180) % 360;
+	}
+    const rotationMatrix = makeRotationZMatrix(angle);
     gl.uniformMatrix4fv(uRotationMatrixLocation, false, rotationMatrix);
 
     const uScaleFactorLocation = gl.getUniformLocation(shaderProgram, 'uScaleFactor');
