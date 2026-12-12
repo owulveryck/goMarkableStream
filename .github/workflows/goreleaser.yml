@@ -17,6 +17,9 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version-file: 'go.mod'
+          # Always build releases with the latest patch release of that Go
+          # version (security fixes), not whatever the runner has cached.
+          check-latest: true
       - name: Install Qt6 rcc
         run: |
           sudo apt-get update
