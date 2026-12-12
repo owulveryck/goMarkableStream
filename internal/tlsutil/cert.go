@@ -18,11 +18,11 @@ import (
 
 // CertificateInfo holds generated certificate data.
 type CertificateInfo struct {
-	CertPEM    []byte
-	KeyPEM     []byte
-	NotBefore  time.Time
-	NotAfter   time.Time
-	DNSNames   []string
+	CertPEM     []byte
+	KeyPEM      []byte
+	NotBefore   time.Time
+	NotAfter    time.Time
+	DNSNames    []string
 	IPAddresses []net.IP
 }
 

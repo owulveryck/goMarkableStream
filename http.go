@@ -14,8 +14,8 @@ import (
 	godebug "runtime/debug"
 	"strings"
 
-	"github.com/owulveryck/goMarkableStream/internal/delta"
 	internalDebug "github.com/owulveryck/goMarkableStream/internal/debug"
+	"github.com/owulveryck/goMarkableStream/internal/delta"
 	"github.com/owulveryck/goMarkableStream/internal/eventhttphandler"
 	"github.com/owulveryck/goMarkableStream/internal/jwtutil"
 	"github.com/owulveryck/goMarkableStream/internal/pubsub"

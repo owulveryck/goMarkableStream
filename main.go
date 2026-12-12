@@ -61,12 +61,12 @@ type configuration struct {
 	JWTAutoGenerate  bool   `envconfig:"JWT_AUTO_GENERATE" default:"true" description:"Auto-generate JWT secret key"`
 
 	// Trace configuration
-	TraceEnabled     bool   `envconfig:"TRACE_ENABLED" default:"false" description:"Enable runtime tracing system"`
-	TraceMode        string `envconfig:"TRACE_MODE" default:"both" description:"Tracing mode: runtime, spans, or both"`
-	TraceDir         string `envconfig:"TRACE_DIR" default:"/home/root/traces" description:"Directory for trace files"`
-	TraceMaxSizeMB   int    `envconfig:"TRACE_MAX_SIZE_MB" default:"50" description:"Max trace file size in MB before rotation"`
-	TraceMaxFiles    int    `envconfig:"TRACE_MAX_FILES" default:"3" description:"Maximum number of trace files to keep"`
-	TraceAutoStart   bool   `envconfig:"TRACE_AUTO_START" default:"false" description:"Start tracing automatically on startup"`
+	TraceEnabled   bool   `envconfig:"TRACE_ENABLED" default:"false" description:"Enable runtime tracing system"`
+	TraceMode      string `envconfig:"TRACE_MODE" default:"both" description:"Tracing mode: runtime, spans, or both"`
+	TraceDir       string `envconfig:"TRACE_DIR" default:"/home/root/traces" description:"Directory for trace files"`
+	TraceMaxSizeMB int    `envconfig:"TRACE_MAX_SIZE_MB" default:"50" description:"Max trace file size in MB before rotation"`
+	TraceMaxFiles  int    `envconfig:"TRACE_MAX_FILES" default:"3" description:"Maximum number of trace files to keep"`
+	TraceAutoStart bool   `envconfig:"TRACE_AUTO_START" default:"false" description:"Start tracing automatically on startup"`
 }
 
 const (

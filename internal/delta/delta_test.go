@@ -3,6 +3,7 @@ package delta
 import (
 	"bytes"
 	"encoding/binary"
+	"io"
 	"runtime"
 	"testing"
 	"unsafe"
@@ -730,8 +731,18 @@ func TestReleaseMemoryCompressedBuf(t *testing.T) {
 	}
 }
 
+// skipWithoutHashEarlyExit skips tests of the xxhash early exit on platforms
+// that use the NEON checksum instead (ARM32, see hash_arm.go).
+func skipWithoutHashEarlyExit(t *testing.T) {
+	t.Helper()
+	if !useHashEarlyExit {
+		t.Skip("xxhash early exit is disabled on this architecture")
+	}
+}
+
 // TestHashBasedEarlyExit_UnchangedFrame tests that unchanged frames use hash early exit
 func TestHashBasedEarlyExit_UnchangedFrame(t *testing.T) {
+	skipWithoutHashEarlyExit(t)
 	enc := NewEncoder(DefaultThreshold)
 	frameSize := 1872 * 1404 * 4 // Full RM2 frame size
 
@@ -773,6 +784,7 @@ func TestHashBasedEarlyExit_UnchangedFrame(t *testing.T) {
 
 // TestHashBasedEarlyExit_ChangedFrame tests that changed frames skip hash early exit
 func TestHashBasedEarlyExit_ChangedFrame(t *testing.T) {
+	skipWithoutHashEarlyExit(t)
 	enc := NewEncoder(DefaultThreshold)
 	frameSize := 640 // Must be large enough so 1 changed block (64B) < threshold (30%)
 
@@ -1108,11 +1120,11 @@ func TestCompareAndCopyBlocks_CopyCorrectness(t *testing.T) {
 
 	// Fill src with a complex pattern
 	for i := range src {
-		src[i] = byte((i * 7 + 13) & 0xFF)
+		src[i] = byte((i*7 + 13) & 0xFF)
 	}
 	// Fill dst with a different pattern
 	for i := range dst {
-		dst[i] = byte((i * 3 + 5) & 0xFF)
+		dst[i] = byte((i*3 + 5) & 0xFF)
 	}
 
 	compareAndCopyBlocks(unsafe.Pointer(&dst[0]), unsafe.Pointer(&src[0]), mask, nblocks)
@@ -1503,6 +1515,40 @@ func TestChecksumChanged_Detects(t *testing.T) {
 	// Should detect the change
 	if !checksumChanged(unsafe.Pointer(&buf[0]), nblocks, unsafe.Pointer(&checksum[0])) {
 		t.Error("checksumChanged missed single byte change")
+	}
+}
+
+// TestChecksumChanged_UniformStroke is a regression test: with an XOR-fold,
+// a uniform stroke over 8 aligned pixels on a white page changes two qwords
+// of the same lane identically, the changes cancel, and the stroke was never
+// streamed on ARM32.
+func TestChecksumChanged_UniformStroke(t *testing.T) {
+	const width, height = 256, 128
+	for _, length := range []int{1, 4, 8, 16, 24, 32, 64} {
+		frame := newPageFrame(width * height * 4)
+		nblocks := len(frame) / blockSize
+		var ck [16]byte
+		checksumChanged(unsafe.Pointer(&frame[0]), nblocks, unsafe.Pointer(&ck[0]))
+		drawStroke(frame, width, 10, 32, length)
+		if !checksumChanged(unsafe.Pointer(&frame[0]), nblocks, unsafe.Pointer(&ck[0])) {
+			t.Errorf("checksumChanged missed a uniform %d-pixel stroke", length)
+		}
+	}
+}
+
+// TestEncode_SeedsIdleChecksum is a regression test: the first full frame must
+// seed the ARM32 idle checksum, otherwise its zero value matches an all-black
+// frame and a white→black page turn is reported as unchanged.
+func TestEncode_SeedsIdleChecksum(t *testing.T) {
+	frame := newPageFrame(64 * blockSize)
+	enc := NewEncoder(DefaultThreshold)
+	if err := enc.Encode(frame, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	var want [16]byte
+	checksumChanged(unsafe.Pointer(&frame[0]), len(frame)/blockSize, unsafe.Pointer(&want[0]))
+	if !useHashEarlyExit && enc.prevChecksum != want {
+		t.Errorf("prevChecksum = %x after first frame, want %x", enc.prevChecksum, want)
 	}
 }
 

@@ -19,23 +19,23 @@ type Span struct {
 
 // SpanRecord is the serialized span data written to JSONL
 type SpanRecord struct {
-	Operation  string                 `json:"operation"`
-	Start      float64                `json:"start"`      // Unix timestamp with fractional seconds
-	DurationMS float64                `json:"duration_ms"`
+	Operation  string         `json:"operation"`
+	Start      float64        `json:"start"` // Unix timestamp with fractional seconds
+	DurationMS float64        `json:"duration_ms"`
 	Metadata   map[string]any `json:"metadata,omitempty"`
 }
 
 // spanRecorder manages span collection and writing
 type spanRecorder struct {
-	mu          sync.Mutex
-	enabled     bool
-	file        *os.File
-	filename    string
-	encoder     *json.Encoder
-	spanChan    chan SpanRecord
-	flushDone   chan struct{}
-	bufferSize  int
-	closeOnce   sync.Once
+	mu         sync.Mutex
+	enabled    bool
+	file       *os.File
+	filename   string
+	encoder    *json.Encoder
+	spanChan   chan SpanRecord
+	flushDone  chan struct{}
+	bufferSize int
+	closeOnce  sync.Once
 }
 
 var recorder *spanRecorder

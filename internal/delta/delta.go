@@ -105,14 +105,13 @@ type Encoder struct {
 	hasPrev       bool
 	lastChanged   bool // true when previous frame had changes (hybrid hash strategy)
 	// Reusable buffers to avoid allocations
-	headerBuf     [5]byte     // Max header size (long run: 5 bytes)
 	frameHeader   [4]byte     // Frame header buffer
 	runsBuf       []changeRun // Reusable runs slice
 	compressedBuf []byte      // Reusable buffer for ZSTD compression output
 	maskBuf       []byte      // Reusable buffer for block comparison mask
 	writeBuf      []byte      // Reusable buffer for coalesced delta frame writes
 	deltaZstdBuf  []byte      // Reusable buffer for ZSTD-compressed delta frames
-	prevChecksum  [16]byte    // XOR-fold checksum of previous frame (ARM32 idle detection)
+	prevChecksum  [16]byte    // additive checksum of previous frame (ARM32 idle detection)
 
 	// lastFullSize is the total wire size (header included) of the most recent
 	// full frame sent. It is the reference used to decide whether a delta is
@@ -170,6 +169,11 @@ func (e *Encoder) EncodeWithSize(current []byte, w io.Writer) (n int, err error)
 		copy(e.prevFrame, current)
 		if useHashEarlyExit {
 			e.prevFrameHash = xxhash.Sum64(current)
+		} else if nblocks := frameSize / blockSize; nblocks > 0 {
+			// Seed the ARM32 idle checksum from this frame. Left at zero, it
+			// matched any frame whose checksum is zero (e.g. an all-black
+			// page after a page turn), which was then reported unchanged.
+			checksumChanged(unsafe.Pointer(&current[0]), nblocks, unsafe.Pointer(&e.prevChecksum[0]))
 		}
 		e.hasPrev = true
 		debug.Log("Delta: first frame, sending full")
@@ -307,7 +311,7 @@ func (e *Encoder) compareAndCopyFrames(current []byte) []changeRun {
 			// Single-buffer NEON checksum early exit (ARM32).
 			// checksumChanged reads only current (10.5MB) instead of both
 			// src+dst (21MB), halving memory bandwidth for unchanged frames.
-			// Uses XOR-fold with position-dependent rotation.
+			// Uses an additive checksum with position-dependent rotation.
 			if !checksumChanged(unsafe.Pointer(&current[0]), nblocks, unsafe.Pointer(&e.prevChecksum[0])) {
 				earlyExit = true
 				return e.runsBuf
@@ -448,7 +452,7 @@ func (e *Encoder) compareAndCopyFrames(current []byte) []changeRun {
 			if useHashEarlyExit {
 				e.prevFrameHash = xxhash.Sum64(current)
 			} else if nblocks > 0 {
-				// ARM32: compute and store XOR-fold checksum for idle detection.
+				// ARM32: compute and store the checksum for idle detection.
 				// The return value is ignored — we just need prevChecksum populated.
 				checksumChanged(unsafe.Pointer(&current[0]), nblocks, unsafe.Pointer(&e.prevChecksum[0]))
 			}

@@ -18,14 +18,14 @@ var Enabled bool
 
 // Status represents the current state of the tracing system
 type Status struct {
-	Enabled        bool      `json:"enabled"`
-	Active         bool      `json:"active"`
-	Mode           string    `json:"mode"`            // "runtime", "spans", or "both"
-	RuntimeFile    string    `json:"runtime_file"`
-	RuntimeSize    int64     `json:"runtime_size"`
-	SpansFile      string    `json:"spans_file"`
-	SpansSize      int64     `json:"spans_size"`
-	TraceFiles     []FileInfo `json:"trace_files"`
+	Enabled     bool       `json:"enabled"`
+	Active      bool       `json:"active"`
+	Mode        string     `json:"mode"` // "runtime", "spans", or "both"
+	RuntimeFile string     `json:"runtime_file"`
+	RuntimeSize int64      `json:"runtime_size"`
+	SpansFile   string     `json:"spans_file"`
+	SpansSize   int64      `json:"spans_size"`
+	TraceFiles  []FileInfo `json:"trace_files"`
 }
 
 var (

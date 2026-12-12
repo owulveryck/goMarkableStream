@@ -23,9 +23,9 @@ type TailscaleManager struct {
 	server        *tsnet.Server
 	config        *configuration
 	started       bool
-	funnelEnabled bool         // Current Funnel state
-	tsListener    net.Listener // Current Tailscale listener
-	mu            sync.Mutex   // Protect concurrent access
+	funnelEnabled bool          // Current Funnel state
+	tsListener    net.Listener  // Current Tailscale listener
+	mu            sync.Mutex    // Protect concurrent access
 	ready         chan struct{} // Closed when Tailscale is ready (for async startup)
 	startErr      error         // Error from background startup
 }
