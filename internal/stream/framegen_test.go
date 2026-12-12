@@ -18,10 +18,7 @@ const (
 
 // --- BGRA pixel helpers ---
 
-func bgraWhite() [4]byte { return [4]byte{0xFF, 0xFF, 0xFF, 0xFF} }
 func bgraBlack() [4]byte { return [4]byte{0x00, 0x00, 0x00, 0xFF} }
-
-func bgraGray(v byte) [4]byte { return [4]byte{v, v, v, 0xFF} }
 
 func setPixel(frame []byte, x, y int, pixel [4]byte) {
 	if x < 0 || x >= benchWidth || y < 0 || y >= benchHeight {

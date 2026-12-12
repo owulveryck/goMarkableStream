@@ -105,7 +105,6 @@ type Encoder struct {
 	hasPrev       bool
 	lastChanged   bool // true when previous frame had changes (hybrid hash strategy)
 	// Reusable buffers to avoid allocations
-	headerBuf     [5]byte     // Max header size (long run: 5 bytes)
 	frameHeader   [4]byte     // Frame header buffer
 	runsBuf       []changeRun // Reusable runs slice
 	compressedBuf []byte      // Reusable buffer for ZSTD compression output

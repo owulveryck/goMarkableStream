@@ -141,11 +141,8 @@ jobs:
           version: '~> v2'
           args: check
 
-  # Informational for now: the current baseline has not been reviewed yet.
-  # Drop continue-on-error once the existing findings are fixed.
   static-analysis:
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
