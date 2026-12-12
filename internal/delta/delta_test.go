@@ -3,6 +3,7 @@ package delta
 import (
 	"bytes"
 	"encoding/binary"
+	"io"
 	"runtime"
 	"testing"
 	"unsafe"
@@ -1532,6 +1533,22 @@ func TestChecksumChanged_UniformStroke(t *testing.T) {
 		if !checksumChanged(unsafe.Pointer(&frame[0]), nblocks, unsafe.Pointer(&ck[0])) {
 			t.Errorf("checksumChanged missed a uniform %d-pixel stroke", length)
 		}
+	}
+}
+
+// TestEncode_SeedsIdleChecksum is a regression test: the first full frame must
+// seed the ARM32 idle checksum, otherwise its zero value matches an all-black
+// frame and a white→black page turn is reported as unchanged.
+func TestEncode_SeedsIdleChecksum(t *testing.T) {
+	frame := newPageFrame(64 * blockSize)
+	enc := NewEncoder(DefaultThreshold)
+	if err := enc.Encode(frame, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	var want [16]byte
+	checksumChanged(unsafe.Pointer(&frame[0]), len(frame)/blockSize, unsafe.Pointer(&want[0]))
+	if !useHashEarlyExit && enc.prevChecksum != want {
+		t.Errorf("prevChecksum = %x after first frame, want %x", enc.prevChecksum, want)
 	}
 }
 

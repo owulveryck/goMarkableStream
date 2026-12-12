@@ -170,6 +170,11 @@ func (e *Encoder) EncodeWithSize(current []byte, w io.Writer) (n int, err error)
 		copy(e.prevFrame, current)
 		if useHashEarlyExit {
 			e.prevFrameHash = xxhash.Sum64(current)
+		} else if nblocks := frameSize / blockSize; nblocks > 0 {
+			// Seed the ARM32 idle checksum from this frame. Left at zero, it
+			// matched any frame whose checksum is zero (e.g. an all-black
+			// page after a page turn), which was then reported unchanged.
+			checksumChanged(unsafe.Pointer(&current[0]), nblocks, unsafe.Pointer(&e.prevChecksum[0]))
 		}
 		e.hasPrev = true
 		debug.Log("Delta: first frame, sending full")
