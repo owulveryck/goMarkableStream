@@ -45,13 +45,13 @@ type FileInfo struct {
 type Span struct{}
 
 // No-op function stubs
-func Initialize(cfg Config) error                        { return nil }
-func Start(mode string) error                            { return nil }
-func Stop() ([]string, error)                            { return nil, nil }
-func IsActive() bool                                     { return false }
-func GetStatus() Status                                  { return Status{} }
-func ListFiles() ([]FileInfo, error)                     { return nil, nil }
-func DeleteFile(name string) error                       { return nil }
-func GetFilePath(name string) (string, error)            { return "", nil }
-func BeginSpan(operation string) *Span                   { return nil }
-func EndSpan(span *Span, metadata map[string]any)        {}
+func Initialize(cfg Config) error                 { return nil }
+func Start(mode string) error                     { return nil }
+func Stop() ([]string, error)                     { return nil, nil }
+func IsActive() bool                              { return false }
+func GetStatus() Status                           { return Status{} }
+func ListFiles() ([]FileInfo, error)              { return nil, nil }
+func DeleteFile(name string) error                { return nil }
+func GetFilePath(name string) (string, error)     { return "", nil }
+func BeginSpan(operation string) *Span            { return nil }
+func EndSpan(span *Span, metadata map[string]any) {}

@@ -1108,11 +1108,11 @@ func TestCompareAndCopyBlocks_CopyCorrectness(t *testing.T) {
 
 	// Fill src with a complex pattern
 	for i := range src {
-		src[i] = byte((i * 7 + 13) & 0xFF)
+		src[i] = byte((i*7 + 13) & 0xFF)
 	}
 	// Fill dst with a different pattern
 	for i := range dst {
-		dst[i] = byte((i * 3 + 5) & 0xFF)
+		dst[i] = byte((i*3 + 5) & 0xFF)
 	}
 
 	compareAndCopyBlocks(unsafe.Pointer(&dst[0]), unsafe.Pointer(&src[0]), mask, nblocks)

@@ -7,11 +7,11 @@
 // (unit "goMarkableStream.service"). The frontend has buttons which map to the
 // commands documented in the goMarkableStream README:
 //
-//   Start          -> systemctl start   goMarkableStream.service
-//   Stop           -> systemctl stop    goMarkableStream.service
-//   Restart        -> systemctl restart goMarkableStream.service
-//   Status & Logs  -> systemctl status  goMarkableStream.service --no-pager
-//                     journalctl -u     goMarkableStream.service -n 200 --no-pager
+//	Start          -> systemctl start   goMarkableStream.service
+//	Stop           -> systemctl stop    goMarkableStream.service
+//	Restart        -> systemctl restart goMarkableStream.service
+//	Status & Logs  -> systemctl status  goMarkableStream.service --no-pager
+//	                  journalctl -u     goMarkableStream.service -n 200 --no-pager
 //
 // It also reports a one-word service state ("active"/"inactive"/"failed"/...)
 // via `systemctl is-active` so the frontend can show a status summary.
@@ -22,11 +22,12 @@
 //
 // AppLoad starts this binary with argv[1] = path of the unix socket to connect
 // to. Wire format (little-endian, matches src/protocol.h and management.cpp):
-//   header = { int32 type ; int32 length }, sent as one SOCK_SEQPACKET datagram,
-//   followed by the payload as a SECOND datagram. NOTE: the AppLoad coordinator
-//   ALWAYS sends that second datagram even when length == 0, so we must always
-//   consume exactly one payload datagram per message. Only a zero-length read of
-//   the *header* means the peer actually closed.
+//
+//	header = { int32 type ; int32 length }, sent as one SOCK_SEQPACKET datagram,
+//	followed by the payload as a SECOND datagram. NOTE: the AppLoad coordinator
+//	ALWAYS sends that second datagram even when length == 0, so we must always
+//	consume exactly one payload datagram per message. Only a zero-length read of
+//	the *header* means the peer actually closed.
 package main
 
 import (
