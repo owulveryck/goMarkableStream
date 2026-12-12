@@ -107,14 +107,18 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
 
-      - name: Install QEMU
-        run: sudo apt-get update && sudo apt-get install -y qemu-user-static
+      # Registers QEMU with binfmt_misc, so the kernel runs the ARM test
+      # binaries transparently.
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
 
       - name: Test delta (NEON assembly)
-        run: go test -exec qemu-arm-static ./internal/delta/...
+        run: go test ./internal/delta/...
 
       - name: Test delta (nosimd fallback)
-        run: go test -exec qemu-arm-static -tags nosimd ./internal/delta/...
+        run: go test -tags nosimd ./internal/delta/...
 
   # The browser client is embedded in the binary but nothing else checks it.
   client:

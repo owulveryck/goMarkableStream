@@ -16,9 +16,7 @@ import (
 // This test verifies Bug #2 fix: goroutines must respect context cancellation.
 func TestEventScannerGoroutineCleanup(t *testing.T) {
 	// Skip if input devices don't exist (not on reMarkable device)
-	if !fileExists(PenInputDevice) || !fileExists(TouchInputDevice) {
-		t.Skip("Input devices not available, skipping test")
-	}
+	skipUnlessInputDevicesReadable(t)
 
 	// Count initial goroutines
 	runtime.GC()
@@ -56,9 +54,7 @@ func TestEventScannerGoroutineCleanup(t *testing.T) {
 // This test verifies Bug #4 fix: file handles must be closeable.
 func TestEventScannerClose(t *testing.T) {
 	// Skip if input devices don't exist
-	if !fileExists(PenInputDevice) || !fileExists(TouchInputDevice) {
-		t.Skip("Input devices not available, skipping test")
-	}
+	skipUnlessInputDevicesReadable(t)
 
 	scanner := NewEventScanner()
 
@@ -75,8 +71,17 @@ func TestEventScannerClose(t *testing.T) {
 	}
 }
 
-// fileExists checks if a file exists
-func fileExists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
+// skipUnlessInputDevicesReadable skips the test unless both input devices can
+// be opened. Existing is not enough: CI runners expose /dev/input/event* but
+// not readable, and NewEventScanner calls log.Fatal on open errors, which
+// kills the whole test binary.
+func skipUnlessInputDevicesReadable(t *testing.T) {
+	t.Helper()
+	for _, path := range []string{PenInputDevice, TouchInputDevice} {
+		f, err := os.Open(path)
+		if err != nil {
+			t.Skipf("input device %s not readable (%v), skipping test", path, err)
+		}
+		f.Close()
+	}
 }
