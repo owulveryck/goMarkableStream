@@ -6,16 +6,28 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
+env:
+  GO_VERSION: '1.26'
+
 jobs:
-  build:
+  # Host tests (amd64): formatting, vet, and the full suite under the race detector.
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
+      - uses: actions/setup-go@v5
         with:
-          go-version: '1.26'
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l $(git ls-files '*.go'))
+          if [ -n "$unformatted" ]; then
+            echo "::error::Run gofmt -w on:"; echo "$unformatted"; exit 1
+          fi
 
       - name: Build (without Tailscale)
         run: go build -v ./...
@@ -23,5 +35,119 @@ jobs:
       - name: Build (with Tailscale)
         run: go build -v -tags tailscale ./...
 
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test (race detector)
+        run: go test -race ./...
+
+  # Every release target, with each optional build tag. Catches code that only
+  # compiles on the tablets (pointer_arm64.go, *_arm.go, build-tagged files).
+  cross:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - { name: RM2, goarch: arm, goarm: '7' }
+          - { name: RMPP, goarch: arm64, goarm: '' }
+        tags: ['', 'tailscale', 'trace']
+    name: cross (${{ matrix.target.name }}, tags=${{ matrix.tags || 'none' }})
+    env:
+      GOOS: linux
+      GOARCH: ${{ matrix.target.goarch }}
+      GOARM: ${{ matrix.target.goarm }}
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Vet
+        run: go vet -tags "${{ matrix.tags }}" ./...
+
+      - name: Build release binary
+        run: go build -trimpath -tags "${{ matrix.tags }}" -ldflags="-s -w" -o gomarkablestream .
+
+      - name: Report binary size
+        run: |
+          size=$(stat -c %s gomarkablestream)
+          echo "${{ matrix.target.name }} tags=[${{ matrix.tags }}]: $((size / 1024)) KiB" >> "$GITHUB_STEP_SUMMARY"
+
+  # Native arm64 runner: runs the Paper Pro NEON assembly for real.
+  test-arm64:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
       - name: Test
-        run: go test -v ./...
+        run: go test ./...
+
+      - name: Fuzz SIMD kernels against the reference
+        run: go test -run '^$' -fuzz '^FuzzCompareAndCopyBlocks$' -fuzztime 30s ./internal/delta
+
+      - name: Fuzz delta encoder round trip
+        run: go test -run '^$' -fuzz '^FuzzDeltaRoundTrip$' -fuzztime 30s ./internal/delta
+
+  # reMarkable 2 (ARMv7) under QEMU user-mode emulation: checks the ARM32 NEON
+  # assembly gives the same results as the portable code. Says nothing about
+  # speed, only correctness.
+  test-arm:
+    runs-on: ubuntu-latest
+    env:
+      GOARCH: arm
+      GOARM: '7'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Install QEMU
+        run: sudo apt-get update && sudo apt-get install -y qemu-user-static
+
+      - name: Test delta (NEON assembly)
+        run: go test -exec qemu-arm-static ./internal/delta/...
+
+      - name: Test delta (nosimd fallback)
+        run: go test -exec qemu-arm-static -tags nosimd ./internal/delta/...
+
+  # The browser client is embedded in the binary but nothing else checks it.
+  client:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax
+        run: for f in client/*.js; do node --check "$f"; done
+
+  release-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          version: '~> v2'
+          args: check
+
+  # Informational for now: the current baseline has not been reviewed yet.
+  # Drop continue-on-error once the existing findings are fixed.
+  static-analysis:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      - name: staticcheck
+        if: always()
+        run: go run honnef.co/go/tools/cmd/staticcheck@latest ./...
