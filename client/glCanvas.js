@@ -125,6 +125,10 @@ void main(void) {
 }
 `;
 
+// reMarkable 1 with a page embedded underneath (?present=): the drawing is an
+// overlay, see drawScene.
+const rm1PresentationMode = DeviceModel === 'Remarkable1' && !!getQueryParam('present');
+
 // The reMarkable 1 framebuffer is upside down relative to the other devices.
 const baseRotation = DeviceModel === 'Remarkable1' ? 180 : 0;
 
@@ -297,6 +301,14 @@ function drawScene(gl, programInfo, positionBuffer, textureCoordBuffer, texture)
 	gl.clearDepth(1.0);
 	gl.enable(gl.DEPTH_TEST);
 	gl.depthFunc(gl.LEQUAL);
+
+	if (rm1PresentationMode) {
+		// The frame's paper pixels are transparent and its ink opaque. Clear to
+		// transparent and write the frame as it is, so the page embedded with
+		// ?present= shows through everywhere there is no ink.
+		gl.clearColor(0.0, 0.0, 0.0, 0.0);
+		gl.disable(gl.BLEND);
+	}
 
 	// Clear the canvas before we start drawing on it.
 	gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);

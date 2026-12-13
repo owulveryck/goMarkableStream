@@ -37,6 +37,7 @@ onmessage = (event) => {
 			authToken = event.data.authToken || null;
 			if (event.data.deviceModel === 'Remarkable1') {
 				importScripts('worker_stream_rm1.js');
+				rm1Init(event.data);
 			}
 			initiateStream();
 			break;

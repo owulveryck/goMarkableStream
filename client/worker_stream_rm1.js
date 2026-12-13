@@ -18,19 +18,34 @@ function rm1PackRGBA(r, g, b, a) {
 		: ((r << 24) | (g << 16) | (b << 8) | a) >>> 0;
 }
 
+// Channel sum above which a pixel counts as paper (an average over 245).
+const RM1_PAPER_THRESHOLD = 737;
+
 // One RGBA value for each of the 65,536 RGB565 values. The high bits of each
 // channel are replicated into the low ones so that full intensity maps to 255.
+//
+// In presentation mode (a page embedded underneath with ?present=) paper is
+// fully transparent, so the page shows through wherever there is no ink.
+// Transparent is (0,0,0,0) and ink is opaque: both are valid premultiplied
+// colours, and so is any blend of the two the texture filter produces.
 const rm1RGB565ToRGBA = new Uint32Array(65536);
-for (let px = 0; px < 65536; px++) {
-	const r5 = px >> 11;
-	const g6 = (px >> 5) & 0x3F;
-	const b5 = px & 0x1F;
-	rm1RGB565ToRGBA[px] = rm1PackRGBA(
-		(r5 << 3) | (r5 >> 2),
-		(g6 << 2) | (g6 >> 4),
-		(b5 << 3) | (b5 >> 2),
-		255
-	);
+function rm1BuildRGB565Table(transparentPaper) {
+	for (let px = 0; px < 65536; px++) {
+		const r5 = px >> 11;
+		const g6 = (px >> 5) & 0x3F;
+		const b5 = px & 0x1F;
+		const r = (r5 << 3) | (r5 >> 2);
+		const g = (g6 << 2) | (g6 >> 4);
+		const b = (b5 << 3) | (b5 >> 2);
+		rm1RGB565ToRGBA[px] = (transparentPaper && r + g + b > RM1_PAPER_THRESHOLD)
+			? rm1PackRGBA(0, 0, 0, 0)
+			: rm1PackRGBA(r, g, b, 255);
+	}
+}
+
+// Called by worker_stream_processing.js with the 'init' message.
+function rm1Init(options) {
+	rm1BuildRGB565Table(!!options.presentMode);
 }
 
 let rm1ImageData32 = null;
