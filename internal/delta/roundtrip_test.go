@@ -275,3 +275,41 @@ func TestDeltaCompressionRatio(t *testing.T) {
 		t.Errorf("compressed delta (%d) should be smaller than raw (%d)", len(out), raw)
 	}
 }
+
+// TestRoundTrip_RunLongerThanHeaderLimit changes one contiguous region larger
+// than the 15-bit long-run length field can describe (32,767 pixels) while
+// staying under the full-frame threshold, e.g. a toolbar or filled shape
+// spanning a couple dozen full-width rows. The run must be split across
+// several headers; a truncated length desynchronises the client's decoder.
+func TestRoundTrip_RunLongerThanHeaderLimit(t *testing.T) {
+	const frameSize = 2 * 1024 * 1024
+	for _, pixels := range []int{maxLongLength, maxLongLength + 1, 50000, 2*maxLongLength + 64} {
+		enc := NewEncoder(DefaultThreshold)
+		dec := newDecodeStream(t, frameSize)
+		frame := newPageFrame(frameSize)
+
+		var buf bytes.Buffer
+		if _, err := enc.EncodeWithSize(frame, &buf); err != nil {
+			t.Fatalf("pixels=%d: first frame: %v", pixels, err)
+		}
+		dec.feed(buf.Bytes())
+
+		start := 4096 * 4
+		for i := start; i < start+pixels*4; i++ {
+			frame[i] = byte(i * 31)
+		}
+
+		buf.Reset()
+		if _, err := enc.EncodeWithSize(frame, &buf); err != nil {
+			t.Fatalf("pixels=%d: second frame: %v", pixels, err)
+		}
+		dec.feed(buf.Bytes())
+
+		if last := dec.types[len(dec.types)-1]; last == FrameTypeFullZstd {
+			t.Fatalf("pixels=%d: encoder sent a full frame, the long-run path was not exercised", pixels)
+		}
+		if !bytes.Equal(dec.frame, frame) {
+			t.Errorf("pixels=%d: decoded frame differs from source", pixels)
+		}
+	}
+}

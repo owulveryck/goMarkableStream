@@ -87,6 +87,7 @@ const (
 	// Maximum values for short run encoding
 	maxShortOffset = 0xFFFF // 64KB - 1
 	maxShortLength = 127    // 7 bits
+	maxLongLength  = 0x7FFF // 15 bits: most pixels one long-run header can describe
 
 	// bytesPerPixel defines the pixel format for delta encoding.
 	// Hardcoded to 4 for BGRA32 format (matches remarkable.BytesPerPixelBGRA).
@@ -107,6 +108,7 @@ type Encoder struct {
 	// Reusable buffers to avoid allocations
 	frameHeader   [4]byte     // Frame header buffer
 	runsBuf       []changeRun // Reusable runs slice
+	splitBuf      []changeRun // Reusable buffer for runs split at maxLongLength
 	compressedBuf []byte      // Reusable buffer for ZSTD compression output
 	maskBuf       []byte      // Reusable buffer for block comparison mask
 	writeBuf      []byte      // Reusable buffer for coalesced delta frame writes
@@ -211,6 +213,7 @@ func (e *Encoder) EncodeWithSize(current []byte, w io.Writer) (n int, err error)
 	// Assemble the delta frame, then compress the run stream. Delta payloads are
 	// BGRA stroke data (long runs of identical background) and compress by
 	// roughly 25x on real content, so this dominates the bandwidth budget.
+	runs = e.splitLongRuns(runs)
 	deltaSize := e.calculateDeltaSize(runs)
 	frame := e.assembleDeltaFrame(runs, deltaSize)
 	if compressed := e.compressDeltaFrame(frame[4:]); compressed != nil {
@@ -543,6 +546,44 @@ func (e *Encoder) compareFrames(current []byte) []changeRun {
 	return e.runsBuf
 }
 
+// splitLongRuns returns runs with every run longer than maxLongLength pixels
+// cut into consecutive pieces that each fit the 15-bit length field of a long
+// run header. Continuation pieces carry offset 0: they start where the previous
+// piece ended. Without this the length is silently truncated and the client
+// loses its place in the payload.
+//
+// The common case (no oversized run) returns runs unchanged without allocating.
+func (e *Encoder) splitLongRuns(runs []changeRun) []changeRun {
+	oversized := false
+	for i := range runs {
+		if runs[i].length > maxLongLength {
+			oversized = true
+			break
+		}
+	}
+	if !oversized {
+		return runs
+	}
+
+	const maxChunkBytes = maxLongLength * bytesPerPixel
+	out := e.splitBuf[:0]
+	for _, run := range runs {
+		for run.length > maxLongLength {
+			out = append(out, changeRun{
+				offset: run.offset,
+				length: maxLongLength,
+				data:   run.data[:maxChunkBytes],
+			})
+			run.offset = 0
+			run.length -= maxLongLength
+			run.data = run.data[maxChunkBytes:]
+		}
+		out = append(out, run)
+	}
+	e.splitBuf = out
+	return out
+}
+
 // calculateDeltaSize calculates the size of the delta payload.
 func (e *Encoder) calculateDeltaSize(runs []changeRun) int {
 	size := 0
@@ -708,6 +749,7 @@ func (e *Encoder) ReleaseMemory() {
 	e.lastChanged = false
 	e.prevFrame = nil
 	e.runsBuf = nil
+	e.splitBuf = nil
 	e.compressedBuf = nil
 	e.maskBuf = nil
 	e.writeBuf = nil
