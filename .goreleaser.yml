@@ -32,6 +32,21 @@ builds:
     tags:
       - tailscale
 
+  - env:
+      - CGO_ENABLED=0
+    id: "Remarkable 1"
+    main: .
+    binary: gomarkablestream-RM1
+    goos:
+      - linux
+    goarch:
+      - arm
+    goarm:
+      - "7"
+    tags:
+      - tailscale
+      - rm1
+
   # Without Tailscale (lighter binary)
   - env:
       - CGO_ENABLED=0
@@ -54,6 +69,20 @@ builds:
       - arm
     goarm:
       - "7"
+
+  - env:
+      - CGO_ENABLED=0
+    id: "Remarkable 1 - No Tailscale"
+    main: .
+    binary: gomarkablestream-RM1-lite
+    goos:
+      - linux
+    goarch:
+      - arm
+    goarm:
+      - "7"
+    tags:
+      - rm1
 
 archives:
   - formats:

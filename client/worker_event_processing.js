@@ -28,6 +28,9 @@ onmessage = (event) => {
             maxXValue = event.data.maxXValue;
             maxYValue = event.data.maxYValue;
 			deviceModel = event.data.deviceModel || "Remarkable2";
+			if (deviceModel === "Remarkable1") {
+				importScripts('worker_event_rm1.js');
+			}
 			authToken = event.data.authToken || null;
 			initiateEventsListener();
 			break;
@@ -54,6 +57,10 @@ async function initiateEventsListener() {
 	draw = true;
 	eventSource.onmessage = (event) => {
 		const message = JSON.parse(event.data);
+		if (deviceModel === "Remarkable1") {
+			handleRM1PenEvent(message);
+			return;
+		}
 		if (message.Type === 3) {
 			if (message.Code === 24) {
 				draw = false;

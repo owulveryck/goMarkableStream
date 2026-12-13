@@ -121,6 +121,7 @@ function initStreamWorker() {
 		width: screenWidth,
 		height: screenHeight,
 		rate: rate,
+		deviceModel: DeviceModel,
 		authToken: typeof getAuthToken === 'function' ? getAuthToken() : null,
 	});
 }

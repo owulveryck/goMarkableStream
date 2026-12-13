@@ -125,6 +125,13 @@ void main(void) {
 }
 `;
 
+// The reMarkable 1 framebuffer is upside down relative to the other devices.
+const baseRotation = DeviceModel === 'Remarkable1' ? 180 : 0;
+
+function rotationAngle(shouldRotate) {
+	return ((shouldRotate ? 90 : 0) + baseRotation) % 360;
+}
+
 function makeRotationZMatrix(angleInDegrees) {
 	var angleInRadians = angleInDegrees * Math.PI / 180;
 	var s = Math.sin(angleInRadians);
@@ -217,6 +224,15 @@ gl.bindBuffer(gl.ARRAY_BUFFER, textureCoordBuffer);
 const textureCoordinates = getTextureCoordinates();
 
 function getTextureCoordinates() {
+    if (DeviceModel === 'Remarkable1') {
+        // reMarkable 1: /dev/fb0 is stored mirrored relative to the others
+        return [
+			0.0, 1.0,
+			1.0, 1.0,
+			0.0, 0.0,
+			1.0, 0.0,
+		];
+    }
     if (TextureFlipped) {
         // Paper Pro style or RM2 firmware 3.24+ (portrait orientation)
         return [
@@ -336,7 +352,7 @@ function updateTexture(newRawData, shouldRotate, scaleFactor) {
 
 	// Set rotation
 	const uRotationMatrixLocation = gl.getUniformLocation(shaderProgram, 'uRotationMatrix');
-	const rotationMatrix = shouldRotate ? makeRotationZMatrix(90) : makeRotationZMatrix(0);
+	const rotationMatrix = makeRotationZMatrix(rotationAngle(shouldRotate));
 	gl.uniformMatrix4fv(uRotationMatrixLocation, false, rotationMatrix);
 
 	// Set scaling
@@ -349,7 +365,7 @@ function updateTexture(newRawData, shouldRotate, scaleFactor) {
 // Redraw scene with current texture (for rotation changes without new frame data)
 function redrawScene(shouldRotate, scaleFactor) {
     const uRotationMatrixLocation = gl.getUniformLocation(shaderProgram, 'uRotationMatrix');
-    const rotationMatrix = shouldRotate ? makeRotationZMatrix(90) : makeRotationZMatrix(0);
+    const rotationMatrix = makeRotationZMatrix(rotationAngle(shouldRotate));
     gl.uniformMatrix4fv(uRotationMatrixLocation, false, rotationMatrix);
 
     const uScaleFactorLocation = gl.getUniformLocation(shaderProgram, 'uScaleFactor');

@@ -32,6 +32,7 @@ Its primary goal is to enable users to stream their reMarkable tablet screen to 
 
 **Experimental (not actively tested):**
 - reMarkable Paper Pro - initial support, some features may not work as expected
+- reMarkable 1 - initial support, with its own binary (see [reMarkable 1](#remarkable-1))
 
 ## Version Support
 
@@ -78,7 +79,7 @@ For older firmware versions:
 
 ## Available Binaries
 
-Each release provides four binary variants:
+Each release provides six binary variants:
 
 | Binary | Device | Tailscale Support |
 |--------|--------|-------------------|
@@ -86,10 +87,13 @@ Each release provides four binary variants:
 | `gomarkablestream-RM2` | reMarkable 2 (arm) | Yes |
 | `gomarkablestream-RMPRO-lite` | reMarkable Paper Pro (arm64) | No |
 | `gomarkablestream-RM2-lite` | reMarkable 2 (arm) | No |
+| `gomarkablestream-RM1` | reMarkable 1 (arm) | Yes |
+| `gomarkablestream-RM1-lite` | reMarkable 1 (arm) | No |
 
 **Which binary should I use?**
 - Use `RMPRO` variants for reMarkable Paper Pro
 - Use `RM2` variants for reMarkable 2
+- Use `RM1` variants for reMarkable 1. The reMarkable 1 and 2 share a processor architecture but not a binary: the `RM2` build does not work on a reMarkable 1, and the `RM1` build refuses to start on anything else
 - Use `-lite` variants if you don't need Tailscale remote access (smaller binary size)
 
 ## Quick Start
@@ -101,7 +105,7 @@ ssh root@10.11.99.1
 
 2. Download and run (choose your device):
 ```bash
-# Set your device: RM2 for reMarkable 2, RMPRO for Paper Pro
+# Set your device: RM2 for reMarkable 2, RMPRO for Paper Pro, RM1 for reMarkable 1
 DEVICE=RM2
 
 # Download latest version
@@ -125,7 +129,7 @@ To update to a new version, use the built-in download command: `./goMarkableStre
 If you get errors such as `wget: note: TLS certificate validation not implemented`, download goMarkableStream on your local computer and copy it over:
 
 ```bash
-# On your local computer (set DEVICE to RM2 or RMPRO)
+# On your local computer (set DEVICE to RM2, RMPRO or RM1)
 DEVICE=RM2
 VERSION=$(wget -q -O - https://api.github.com/repos/owulveryck/goMarkableStream/releases/latest | grep tag_name | awk -F\" '{print $4}')
 wget -O goMarkableStream https://github.com/owulveryck/goMarkableStream/releases/download/$VERSION/gomarkablestream-$DEVICE
@@ -336,6 +340,14 @@ This application exposes an HTTP server with several endpoints.
 
 The image data is read directly from the main process's memory as a BGRA byte array.
 
+#### reMarkable 1
+
+The reMarkable 1 is built separately, with the `rm1` build tag, and none of its code is compiled into the other binaries.
+
+- The screen is read from `/dev/fb0`, mapped read-only, instead of from the main process's memory. The device stores 1408 pixels per row of which 1404 are visible; the padding is dropped as the frame is read.
+- Pixels are 16-bit RGB565. They are streamed in that format, losslessly, through the same delta encoder and wire format as the other devices, and converted to RGBA in the browser.
+- The stream keeps checking the screen once a second while idle, because the page-turn buttons do not produce pen or touch events.
+
 **Delta Compression**: The streaming uses delta encoding to minimize bandwidth:
 - Only changed pixels are sent between frames (typically 1-5% for e-ink usage)
 - Full frames are gzip-compressed (~5-10x reduction) and sent when >30% of pixels change or on first connection
@@ -353,6 +365,12 @@ All image transformations utilize native browser implementations, providing opti
 
 ```bash
 GOOS=linux GOARCH=arm GOARM=7 CGO_ENABLED=0 go build -v -trimpath -ldflags="-s -w" .
+```
+
+For the reMarkable 1, add the `rm1` build tag (or run `make build-remarkable-1`):
+
+```bash
+GOOS=linux GOARCH=arm GOARM=7 CGO_ENABLED=0 go build -v -trimpath -tags rm1 -ldflags="-s -w" .
 ```
 
 To install and run, you can then execute:
