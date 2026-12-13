@@ -203,8 +203,11 @@ func drawTextBlock(frame []byte, bounds image.Rectangle, lineHeight, lineThickne
 // SequenceReaderAt implements io.ReaderAt and cycles through a pre-built sequence of frames.
 // Thread-safe via atomic counter.
 type SequenceReaderAt struct {
-	frames    [][]byte
-	callCount int64
+	frames [][]byte
+	// atomic.Int64, not a bare int64 passed to atomic.AddInt64: after a slice
+	// header a bare int64 sits at offset 12 on 32-bit ARM, and 64-bit atomic
+	// operations panic there unless the word is 8-byte aligned.
+	callCount atomic.Int64
 }
 
 // NewSequenceReaderAt creates a SequenceReaderAt from the given frame sequence.
@@ -214,7 +217,7 @@ func NewSequenceReaderAt(frames [][]byte) *SequenceReaderAt {
 
 // ReadAt copies the current frame into p and advances to the next frame.
 func (s *SequenceReaderAt) ReadAt(p []byte, _ int64) (n int, err error) {
-	idx := atomic.AddInt64(&s.callCount, 1) - 1
+	idx := s.callCount.Add(1) - 1
 	frame := s.frames[idx%int64(len(s.frames))]
 	n = copy(p, frame)
 	return n, nil
