@@ -42,7 +42,7 @@ func setMuxer(eventPublisher *pubsub.PubSub, tm *TailscaleManager, restartCh cha
 	// Login endpoint for JWT authentication
 	mux.HandleFunc("/login", handleLogin(jwtMgr))
 
-	streamHandler := stream.NewStreamHandler(file, pointerAddr, eventPublisher, c.DeltaThreshold)
+	streamHandler := newStreamHandler(file, pointerAddr, eventPublisher, c.DeltaThreshold)
 	mux.Handle("/stream", stream.ThrottlingMiddleware(streamHandler))
 
 	// Register idle callback to release memory when streaming ends
@@ -57,12 +57,12 @@ func setMuxer(eventPublisher *pubsub.PubSub, tm *TailscaleManager, restartCh cha
 		internalDebug.Log("Idle: memory returned to OS")
 	})
 
-	wsHandler := eventhttphandler.NewEventHandler(eventPublisher)
+	wsHandler := newPenEventHandler(eventPublisher)
 	mux.Handle("/events", wsHandler)
 	gestureHandler := eventhttphandler.NewGestureHandler(eventPublisher)
 	mux.Handle("/gestures", gestureHandler)
 
-	screenshotHandler := stream.NewScreenshotHandler(file, pointerAddr)
+	screenshotHandler := newScreenshotHandler(file, pointerAddr)
 	mux.Handle("/screenshot", screenshotHandler)
 
 	// Version endpoint

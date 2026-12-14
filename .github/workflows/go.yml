@@ -39,6 +39,13 @@ jobs:
       - name: Test (race detector)
         run: go test -race ./...
 
+      # The reMarkable 1 code only compiles with the rm1 build tag.
+      - name: Vet (reMarkable 1)
+        run: go vet -tags rm1 ./...
+
+      - name: Test (reMarkable 1, race detector)
+        run: go test -race -tags rm1 ./...
+
   # Every release target, with each optional build tag. Catches code that only
   # compiles on the tablets (pointer_arm64.go, *_arm.go, build-tagged files).
   cross:
@@ -50,6 +57,11 @@ jobs:
           - { name: RM2, goarch: arm, goarm: '7' }
           - { name: RMPP, goarch: arm64, goarm: '' }
         tags: ['', 'tailscale', 'trace']
+        # The reMarkable 1 is the RM2 target plus the rm1 build tag.
+        include:
+          - { target: { name: RM1, goarch: arm, goarm: '7' }, tags: 'rm1' }
+          - { target: { name: RM1, goarch: arm, goarm: '7' }, tags: 'rm1,tailscale' }
+          - { target: { name: RM1, goarch: arm, goarm: '7' }, tags: 'rm1,trace' }
     name: cross (${{ matrix.target.name }}, tags=${{ matrix.tags || 'none' }})
     env:
       GOOS: linux

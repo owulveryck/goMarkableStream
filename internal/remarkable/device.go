@@ -10,6 +10,9 @@ const (
 	Remarkable2
 	// RemarkablePaperPro represents the reMarkable Paper Pro device
 	RemarkablePaperPro
+	// Remarkable1 represents the reMarkable 1 device.
+	// Appended last so the values of the models above never change.
+	Remarkable1
 )
 
 func (d DeviceModel) String() string {
@@ -18,6 +21,8 @@ func (d DeviceModel) String() string {
 		return "Remarkable2"
 	case RemarkablePaperPro:
 		return "RemarkablePaperPro"
+	case Remarkable1:
+		return "Remarkable1"
 	default:
 		return "UnknownDevice"
 	}

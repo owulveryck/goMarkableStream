@@ -5,6 +5,12 @@ let authToken = null;
 
 // Delta decoding state
 let previousFrame = null;
+
+// Wire format of a decoded frame. Every device but the reMarkable 1 streams
+// 4-byte pixels that are uploaded to the texture as they are. The reMarkable 1
+// script loaded in 'init' replaces both of these.
+let wireBytesPerPixel = 4;
+let renderFrame = (imageData) => imageData.set(previousFrame);
 let pendingBuffer = new Uint8Array(0);
 
 // AbortController to cancel the stream fetch on terminate
@@ -29,6 +35,10 @@ onmessage = (event) => {
 			width = event.data.width;
 			rate = event.data.rate;
 			authToken = event.data.authToken || null;
+			if (event.data.deviceModel === 'Remarkable1') {
+				importScripts('worker_stream_rm1.js');
+				rm1Init(event.data);
+			}
 			initiateStream();
 			break;
 		case 'terminate':
@@ -85,8 +95,9 @@ async function initiateStream() {
 		const pixelDataSize = width * height * 4;
 		const imageData = new Uint8ClampedArray(pixelDataSize);
 
-		// Initialize previous frame buffer for delta decoding
-		previousFrame = new Uint8Array(pixelDataSize);
+		// Initialize previous frame buffer for delta decoding, in wire format
+		const wireFrameSize = width * height * wireBytesPerPixel;
+		previousFrame = new Uint8Array(wireFrameSize);
 
 		const processData = async ({ done, value }) => {
 			try {
@@ -106,7 +117,7 @@ async function initiateStream() {
 
 				const uint8Array = new Uint8Array(value);
 
-				await processDeltaData(uint8Array, imageData, pixelDataSize);
+				await processDeltaData(uint8Array, imageData, wireFrameSize);
 
 				const nextChunk = await reader.read();
 				processData(nextChunk);
@@ -237,7 +248,7 @@ async function handleFullFrame(payload, imageData, pixelDataSize, compressionTyp
 	previousFrame.set(frameData);
 
 	// Copy to imageData for rendering
-	imageData.set(frameData);
+	renderFrame(imageData);
 
 	// Send frame update
 	postMessage({ type: 'update', data: imageData });
@@ -295,7 +306,7 @@ function handleDeltaFrame(payload, imageData, pixelDataSize) {
 	}
 
 	// Copy previousFrame to imageData for rendering
-	imageData.set(previousFrame);
+	renderFrame(imageData);
 
 	// Send frame update
 	postMessage({ type: 'update', data: imageData });

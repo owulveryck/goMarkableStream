@@ -1,4 +1,4 @@
-//go:build linux && (arm || arm64)
+//go:build linux && ((arm && !rm1) || arm64)
 
 package remarkable
 
