@@ -57,6 +57,32 @@ void main(void) {
 // free on the GPU.
 const texSwizzle = useBGRA ? '.bgra' : '';
 
+// Presentation mode: a page is embedded underneath the canvas with ?present=
+// and the drawing is an overlay on it. The tablet's framebuffer has no notion
+// of transparency (its paper is opaque white), so the paper is removed here.
+//
+// Each pixel is treated as ink over white paper, and split back into the two:
+// the amount of ink becomes the alpha, and what is left once the white is
+// taken away becomes the colour. Black ink stays opaque black, paper becomes
+// fully transparent, and the greys of an anti-aliased stroke edge become
+// partly transparent black instead of a pale fringe. Drawn back over white
+// this gives the original pixel exactly, so nothing is lost; drawn over a
+// slide, the slide shows wherever the paper was.
+//
+// Colours are premultiplied by alpha from here on, which is what the browser
+// expects from a WebGL canvas. A texel that is already transparent is handled
+// by the same formula (it is composited over white first).
+const presentationMode = !!getQueryParam('present');
+const overlayTexel = presentationMode ? `
+    vec3 onPaper = texColor.rgb + (1.0 - texColor.a);
+    float paper = min(onPaper.r, min(onPaper.g, onPaper.b));
+    texColor = vec4(onPaper - paper, 1.0 - paper);` : '';
+// The pointer is opaque red fading out at its edge. Over a transparent
+// background that has to be a premultiplied blend.
+const laserPointer = presentationMode
+    ? 'finalColor = mix(finalColor, vec4(LASER_COLOR, 1.0), fade);'
+    : 'finalColor = vec4(LASER_COLOR, fade);';
+
 // Fragment shader program
 const fsSource = `
 precision highp float;
@@ -76,7 +102,7 @@ const float LASER_EDGE_SOFTNESS = 2.0;
 const vec3 LASER_COLOR = vec3(1.0, 0.0, 0.0);
 
 void main(void) {
-    vec4 texColor = texture2D(uSampler, vTextureCoord)${texSwizzle};
+    vec4 texColor = texture2D(uSampler, vTextureCoord)${texSwizzle};${overlayTexel}
     vec4 finalColor = texColor;
 
     // Render trail points (oldest to newest, back to front)
@@ -117,7 +143,7 @@ void main(void) {
 
         if (distance < 8.0) {
             float fade = 1.0 - smoothstep(6.0, 8.0, distance);
-            finalColor = vec4(LASER_COLOR, fade);
+            ${laserPointer}
         }
     }
 
@@ -276,6 +302,14 @@ function drawScene(gl, programInfo, positionBuffer, textureCoordBuffer, texture)
 	// Enable alpha blending for transparency
 	gl.enable(gl.BLEND);
 	gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+	if (presentationMode) {
+		// The shader output is already what the page compositor needs: clear to
+		// transparent instead of the tint, and write the frame without blending
+		// it into that background.
+		gl.clearColor(0.0, 0.0, 0.0, 0.0);
+		gl.disable(gl.BLEND);
+	}
 	
 	// Setup depth buffer
 	gl.clearDepth(1.0);
