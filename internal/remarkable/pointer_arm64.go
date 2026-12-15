@@ -34,5 +34,8 @@ func getFramePointer(pid string) (int64, error) {
 	}
 	defer memFile.Close()
 
-	return findFramePointer(mappings, memFile, int64(ScreenSizeBytes))
+	// The stored framebuffer can be wider than the visible screen (the Paper
+	// Pro Move pads each row), so search for the storage size.
+	storageSize := int64(FramebufferStorageWidth * ScreenHeight * BytesPerPixelBGRA)
+	return findFramePointer(mappings, memFile, storageSize)
 }
